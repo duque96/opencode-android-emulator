@@ -21,10 +21,12 @@
     "src",
     "gui",
     "skills",
+    "scripts",
     "README.md",
     "LICENSE"
   ],
   "scripts": {
+    "setup": "node scripts/install.mjs",
     "typecheck:server": "tsc --noEmit -p tsconfig.json",
     "typecheck:gui": "tsc --noEmit -p gui/tsconfig.json",
     "typecheck": "npm run typecheck:server && npm run typecheck:gui",

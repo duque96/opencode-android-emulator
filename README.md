@@ -20,7 +20,7 @@ An [OpenCode](https://opencode.ai) plugin (server + Desktop GUI) that lets an ag
 - **Android SDK platform-tools** (`adb`).
 - **Android Emulator** package + at least one AVD, if you want the plugin to boot emulators for you. A running emulator or a USB-connected device works without the `emulator` binary.
 - **`ffmpeg`** (optional but strongly recommended): enables the smooth stream (capture H.264 with `screenrecord`, convert to MJPEG with `ffmpeg`). Without it, the panel falls back to `screencap` at ~2–4 fps.
-- **Node.js 22+** only for developing and running the repository tests; OpenCode runs the plugin itself.
+- **Node.js 22+** for the setup script and repository development/tests; OpenCode runs the plugin itself.
 
 `adb`, `emulator`, `avdmanager` and `ffmpeg` are resolved automatically. The SDK root is chosen from the `sdkPath` option, then `ANDROID_HOME`, then `ANDROID_SDK_ROOT`, then standard SDK locations (`~/Library/Android/sdk` on macOS, `~/Android/Sdk` on Linux, `%LOCALAPPDATA%\Android\Sdk` on Windows). Each binary is resolved from its plugin option (`adbPath`, `emulatorPath`, `avdmanagerPath`, `ffmpegPath`), then its environment override (`ADB_PATH`, `EMULATOR_PATH`, `AVDMANAGER_PATH`, `FFMPEG_PATH`), then `PATH`, then candidate paths under the resolved SDK root (and standard ffmpeg locations).
 
@@ -28,15 +28,50 @@ The live panel needs the OpenCode server to run on the same machine as the panel
 
 ## Installation
 
-Clone the repository anywhere on your machine and point OpenCode at the absolute path of the cloned folder:
+Clone the repository anywhere on your machine:
 
 ```sh
 git clone https://github.com/duque96/opencode-android-emulator.git
+cd opencode-android-emulator
 ```
 
-In the examples below, replace `/path/to/opencode-android-emulator` with that absolute path.
+### Quick setup (recommended)
 
-Add the plugin to your OpenCode global config (for example `~/.config/opencode/opencode.jsonc`):
+Run the bundled installer (Node.js 22+; it does not need `npm install` first):
+
+```sh
+npm run setup
+```
+
+The installer:
+
+- registers the absolute path of this clone in your global OpenCode config (`$XDG_CONFIG_HOME/opencode/opencode.jsonc` or `~/.config/opencode/opencode.jsonc`; an existing `.json` file is reused);
+- inserts or updates only the `plugins` entry for this repository, preserving comments and unrelated settings outside the `plugins` array (the `plugins` array itself is rewritten as formatted JSON);
+- backs up the previous config to `<config>.bak-<timestamp>`;
+- merges extra options into an existing entry instead of replacing existing options;
+- installs the `@opencode/plugin` runtime dependency with `npm install --omit=dev` when it is missing (`--no-deps` skips this);
+- prints a check of `node`, `adb`, `emulator`, `avdmanager`, `ffmpeg` and detected AVDs.
+
+Useful flags:
+
+```sh
+npm run setup -- --dry-run                         # preview; writes nothing
+npm run setup -- --avd Pixel_8                     # set options.defaultAvd
+npm run setup -- --option streamWidth=720 --option streamFps=30
+npm run setup -- --config /path/to/opencode.jsonc  # explicit config file
+npm run setup -- --uninstall                       # remove this repo from plugins
+npm run setup -- --help                            # all flags
+```
+
+You can also run `node scripts/install.mjs` directly. The installer is idempotent, so it is safe to run again after pulling updates or to add options.
+
+On first load, OpenCode Desktop asks you to approve the plugin capabilities (`process` and `server-rpc`). The approval is tied to the file hash, so it must be granted again after updating the plugin source. The plugin does not request `network`, `workspace-write` or `server-write`.
+
+If you use the Desktop app and change files under `gui/`, reload the plugin from **Settings → Extensions → Plugins → Android Emulator → Reload** and approve the new hash. Server-side changes under `src/` reload with the plugin server. Config changes normally reload live; if the plugin does not appear, run `/reload` or reload it from the Plugins settings.
+
+### Manual configuration
+
+Point OpenCode at the absolute path of the cloned folder (replace `/path/to/opencode-android-emulator`):
 
 ```jsonc
 {
@@ -65,10 +100,6 @@ With explicit options:
   ]
 }
 ```
-
-On first load, OpenCode Desktop asks you to approve the plugin capabilities (`process` and `server-rpc`). The approval is tied to the file hash, so it must be granted again after updating the plugin source. The plugin does not request `network`, `workspace-write` or `server-write`.
-
-If you use the Desktop app and change files under `gui/`, reload the plugin from **Settings → Extensions → Plugins → Android Emulator → Reload** and approve the new hash. Server-side changes under `src/` reload with the plugin server.
 
 ## Configuration
 
@@ -255,6 +286,7 @@ flowchart LR
 - **Adaptive frame source (`gui/stream.js`)**: with `ffmpeg` it runs `adb exec-out screenrecord --output-format=h264 ... -` into `ffmpeg` (scale to `streamWidth`, MJPEG output, latest-frame coalescing, fps cap and an AUD keepalive when the screen is idle), then sends JPEG frames to `Images.UpdateEncodedAsync`. Without `ffmpeg` it polls `adb exec-out screencap -p`. `streamMode: "auto"` falls back to `screencap` when MJPEG is unavailable or fails repeatedly.
 - **Accessibility snapshots**: `src/ui-tree.ts` parses `uiautomator dump` XML, builds numbered snapshots, masks passwords and resolves selectors. Each dump uses a unique remote temp file and reads+deletes it in one device-side command, so concurrent waits/snapshots/taps cannot read a truncated XML.
 - **`skills/android-emulator/SKILL.md`** — the bundled agent guide.
+- **`scripts/`** — the installer (`install.mjs`) and dependency-free JSONC/plugin-config helpers used by `npm run setup`.
 - **`docs/screenshots/`** — screenshots used in this README.
 - **`test/`** — Vitest unit/contract tests plus gated live integration tests.
 
