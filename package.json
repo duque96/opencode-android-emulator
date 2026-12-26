@@ -1,0 +1,45 @@
+{
+  "name": "opencode-android-emulator",
+  "version": "0.2.0",
+  "description": "Live Android emulator side panel and agent tools for OpenCode Desktop and the OpenCode server (local-first MVP).",
+  "type": "module",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/duque96/opencode-android-emulator.git"
+  },
+  "homepage": "https://github.com/duque96/opencode-android-emulator#readme",
+  "bugs": {
+    "url": "https://github.com/duque96/opencode-android-emulator/issues"
+  },
+  "exports": {
+    ".": "./src/index.ts",
+    "./rpc": "./src/rpc.ts",
+    "./gui-experimental": "./gui/plugin.toml"
+  },
+  "files": [
+    "src",
+    "gui",
+    "skills",
+    "README.md",
+    "LICENSE"
+  ],
+  "scripts": {
+    "typecheck:server": "tsc --noEmit -p tsconfig.json",
+    "typecheck:gui": "tsc --noEmit -p gui/tsconfig.json",
+    "typecheck": "npm run typecheck:server && npm run typecheck:gui",
+    "test": "vitest run",
+    "check": "npm run typecheck && npm test"
+  },
+  "dependencies": {
+    "@opencode/plugin": "2.6.7"
+  },
+  "devDependencies": {
+    "@types/node": "^22.10.0",
+    "typescript": "^5.7.0",
+    "vitest": "^3.2.0"
+  },
+  "engines": {
+    "node": ">=22.0.0"
+  }
+}

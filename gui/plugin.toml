@@ -1,0 +1,9 @@
+#:schema ../node_modules/@opencode/plugin/gui-experimental/plugin.schema.json
+id = "android-emulator"
+name = "Android Emulator"
+version = "0.2.0"
+contract = "1.22"
+description = "Live Android emulator and device side panel for OpenCode Desktop, shared with the session agent."
+entry = "init.js"
+license = "MIT"
+capabilities = ["process", "server-rpc"]
