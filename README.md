@@ -1,5 +1,7 @@
 # opencode-android-emulator
 
+[![Check](https://github.com/duque96/opencode-android-emulator/actions/workflows/check.yml/badge.svg)](https://github.com/duque96/opencode-android-emulator/actions/workflows/check.yml)
+
 An [OpenCode](https://opencode.ai) plugin (server + Desktop GUI) that lets an agent drive an Android emulator or physical device while you watch and interact with the same screen from a side panel.
 
 - **Live Android panel**: streaming screen, device/AVD picker, attach/detach controls and Back/Home/Recents buttons inside OpenCode Desktop.
@@ -287,6 +289,8 @@ flowchart LR
 - **Accessibility snapshots**: `src/ui-tree.ts` parses `uiautomator dump` XML, builds numbered snapshots, masks passwords and resolves selectors. Each dump uses a unique remote temp file and reads+deletes it in one device-side command, so concurrent waits/snapshots/taps cannot read a truncated XML.
 - **`skills/android-emulator/SKILL.md`** — the bundled agent guide.
 - **`scripts/`** — the installer (`install.mjs`) and dependency-free JSONC/plugin-config helpers used by `npm run setup`.
+- **`docs/specs/`** — normative behavior specifications (baseline contracts and spec-first template).
+- **`docs/adr/`** — architecture decision records.
 - **`docs/screenshots/`** — screenshots used in this README.
 - **`test/`** — Vitest unit/contract tests plus gated live integration tests.
 
@@ -296,6 +300,12 @@ flowchart LR
 - The emulator `gpu` default is `host`, which is much faster than software rendering (`swiftshader_indirect`). If host GPU is unavailable, try `gpu: "auto"` or `"swiftshader_indirect"`.
 - When the screen is static, `screenrecord` produces no frames; the pipeline injects an Annex-B AUD after a silence window to flush the last frame, checking the AUD boundary to avoid corrupting a NAL.
 
+## Documentation
+
+- [Specifications](docs/specs/README.md) — normative behavior contracts: device sessions/leases, UI automation, live streaming/RPC, installation/permissions, plus the [spec template](docs/specs/template.md).
+- [Architecture decision records](docs/adr/) — why the server is the source of truth, why streaming is local-first MJPEG, and how the installer edits OpenCode config.
+- [Bundled agent skill](skills/android-emulator/SKILL.md) — workflow and Flutter/Android pitfalls for agents using the `android_*` tools.
+
 ## Development
 
 ```sh
@@ -303,6 +313,8 @@ npm install
 npm run check     # server typecheck + GUI checkJs typecheck + Vitest
 npm test          # Vitest only
 ```
+
+CI runs `npm ci`, `npm run check`, an installer `--help` smoke check and `npm pack --dry-run` on pushes to `main` and on pull requests (`.github/workflows/check.yml`).
 
 - Server code: TypeScript (`tsconfig.json`), no build step.
 - GUI code: CommonJS JavaScript checked with `checkJs` strict (`gui/tsconfig.json` extends the OpenCode GUI config), no build step.
