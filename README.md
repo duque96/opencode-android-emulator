@@ -305,6 +305,8 @@ flowchart LR
 - [Specifications](docs/specs/README.md) — normative behavior contracts: device sessions/leases, UI automation, live streaming/RPC, installation/permissions, plus the [spec template](docs/specs/template.md).
 - [Architecture decision records](docs/adr/) — why the server is the source of truth, why streaming is local-first MJPEG, and how the installer edits OpenCode config.
 - [Bundled agent skill](skills/android-emulator/SKILL.md) — workflow and Flutter/Android pitfalls for agents using the `android_*` tools.
+- [Contributing](CONTRIBUTING.md) — local setup, spec-driven workflow, tests and PR checklist.
+- [Changelog](CHANGELOG.md) — release history.
 
 ## Development
 

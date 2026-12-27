@@ -1,0 +1,38 @@
+name: Feature request
+description: Propose a new capability or workflow improvement
+title: "[feature] "
+labels: ["enhancement"]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem or use case
+      description: What workflow is blocked or painful today?
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed behavior
+      description: What should the plugin/panel/tooling do? Include examples if possible.
+    validations:
+      required: true
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternatives considered
+      description: Workarounds or other designs you thought about.
+  - type: textarea
+    id: spec-impact
+    attributes:
+      label: Spec / ADR impact
+      description: Does this need a new spec under docs/specs/ or an ADR under docs/adr/? See docs/specs/README.md.
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: Checklist
+      options:
+        - label: I searched existing issues and docs/specs before opening this request.
+          required: true
+        - label: I described the problem without including secrets, personal paths or private data.
+          required: true
