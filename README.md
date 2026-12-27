@@ -30,6 +30,20 @@ The live panel needs the OpenCode server to run on the same machine as the panel
 
 ## Installation
 
+### Option A — Install from GitHub with the OpenCode CLI (no manual clone)
+
+OpenCode's CLI can install a plugin straight from a GitHub repository (available in current OpenCode CLI builds; verified with CLI 2.5.0):
+
+```sh
+opencode plugin add github:duque96/opencode-android-emulator
+```
+
+This caches the package in OpenCode's data directory and adds `"github:duque96/opencode-android-emulator"` to your global OpenCode config (`opencode.json` / `opencode.jsonc`). The plugin then loads its server, GUI and skill parts from that package. On first use in OpenCode Desktop, approve the plugin capabilities when prompted.
+
+This is the quickest path with default options. Use Option B when you want to pass plugin options, let the installer manage `opencode.jsonc`/AVD defaults, or work on the plugin locally. To update a Git-installed plugin later, run `opencode plugin update github:duque96/opencode-android-emulator`.
+
+### Option B — Clone + setup script
+
 Clone the repository anywhere on your machine:
 
 ```sh
@@ -37,7 +51,7 @@ git clone https://github.com/duque96/opencode-android-emulator.git
 cd opencode-android-emulator
 ```
 
-### Quick setup (recommended)
+#### Quick setup
 
 Run the bundled installer (Node.js 22+; it does not need `npm install` first):
 
@@ -73,7 +87,7 @@ If you use the Desktop app and change files under `gui/`, reload the plugin from
 
 ### Manual configuration
 
-Point OpenCode at the absolute path of the cloned folder (replace `/path/to/opencode-android-emulator`):
+If you prefer to edit the config yourself, point OpenCode at the absolute path of the cloned folder (replace `/path/to/opencode-android-emulator`):
 
 ```jsonc
 {

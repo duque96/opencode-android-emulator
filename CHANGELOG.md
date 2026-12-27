@@ -4,6 +4,14 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Added
+
+- README documents installing directly from GitHub with
+  `opencode plugin add github:duque96/opencode-android-emulator` (no manual
+  clone), alongside the local clone + `npm run setup` flow.
+
 ## [0.2.0] - 2026-12-27
 
 Initial public release.
