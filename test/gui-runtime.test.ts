@@ -494,4 +494,47 @@ describe("GUI runtime state with fake RPC", () => {
     expect(allActions[6].input.action).toEqual({ kind: "text", text: "a" });
     runtime.dispose();
   });
+
+  it("throttles scroll swipes and maps scroll/axis directions", async () => {
+    const { runtime, calls } = setup();
+    runtime.onScroll(/** @type {any} */ ({ inside: true, dx: 0, dy: 20 }));
+    runtime.reconcile("s1", true);
+    await new Promise((resolve) => setTimeout(resolve, 5));
+    expect(calls.filter((c) => c.method === "action")).toHaveLength(0);
+    await runtime.attachSelected();
+    const realNow = Date.now;
+    let now = 1_000_000;
+    Date.now = () => now;
+    try {
+      const scrolls = () =>
+        calls
+          .filter((c) => c.method === "action" && c.input.action.kind === "swipe")
+          .map((c) => c.input.action);
+      runtime.onScroll(/** @type {any} */ ({ inside: true, dx: 0, dy: 20 }));
+      await new Promise((resolve) => setTimeout(resolve, 5));
+      expect(scrolls()).toEqual([{ kind: "swipe", direction: "up" }]);
+      now += 349;
+      runtime.onScroll(/** @type {any} */ ({ inside: true, dx: 10, dy: 0 }));
+      await new Promise((resolve) => setTimeout(resolve, 5));
+      expect(scrolls()).toHaveLength(1);
+      now += 1;
+      runtime.onScroll(/** @type {any} */ ({ inside: true, dx: 10, dy: 0 }));
+      await new Promise((resolve) => setTimeout(resolve, 5));
+      expect(scrolls()).toEqual([
+        { kind: "swipe", direction: "up" },
+        { kind: "swipe", direction: "left" },
+      ]);
+      now += 350;
+      runtime.onScroll(/** @type {any} */ ({ inside: true, dx: 0, dy: -20 }));
+      await new Promise((resolve) => setTimeout(resolve, 5));
+      expect(scrolls()[2]).toEqual({ kind: "swipe", direction: "down" });
+      now += 350;
+      runtime.onScroll(/** @type {any} */ ({ inside: true, dx: -10, dy: 0 }));
+      await new Promise((resolve) => setTimeout(resolve, 5));
+      expect(scrolls()[3]).toEqual({ kind: "swipe", direction: "right" });
+    } finally {
+      Date.now = realNow;
+      runtime.dispose();
+    }
+  });
 });

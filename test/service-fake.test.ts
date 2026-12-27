@@ -409,4 +409,85 @@ describe("DeviceService lease and queue invariants", () => {
       service.dispose();
     }
   });
+
+  it("taps, long-presses and double-taps selectors using a fresh dump and prefers clickable nodes", async () => {
+    const adb = new FakeAdb();
+    adb.devicesList = [online("emulator-5554")];
+    adb.uiXml = `<?xml version='1.0' encoding='UTF-8' standalone='yes' ?>
+<hierarchy rotation="0">
+  <node index="0" text="" resource-id="" class="android.widget.FrameLayout" package="com.example.app" content-desc="" checkable="false" checked="false" clickable="false" enabled="true" focusable="false" focused="false" scrollable="false" long-clickable="false" password="false" selected="false" bounds="[0,0][1080,2400]">
+    <node index="0" text="" resource-id="" class="android.widget.TextView" package="com.example.app" content-desc="Channels" checkable="false" checked="false" clickable="false" enabled="true" focusable="false" focused="false" scrollable="false" long-clickable="false" password="false" selected="false" bounds="[0,0][1080,100]" />
+    <node index="1" text="" resource-id="com.example.app:id/nav_channels" class="android.widget.Button" package="com.example.app" content-desc="Channels" checkable="false" checked="false" clickable="true" enabled="true" focusable="true" focused="false" scrollable="false" long-clickable="false" password="false" selected="false" bounds="[100,200][300,400]" />
+  </node>
+</hierarchy>`;
+    const service = newService(adb);
+    try {
+      await service.attach("s1", { serial: "emulator-5554" });
+      const tapped = await service.tap("s1", { desc: "Channels" });
+      expect(tapped).toMatchObject({
+        kind: "tap",
+        x: 200,
+        y: 300,
+        via: "selector",
+        ref: 2,
+        resourceId: "com.example.app:id/nav_channels",
+      });
+      const pressed = await service.longPress("s1", { desc: "Channels" });
+      expect(pressed).toMatchObject({ kind: "longPress", x: 200, y: 300, durationMs: 700 });
+      const doubled = await service.doubleTap("s1", { id: "nav_channels" });
+      expect(doubled).toMatchObject({ kind: "doubleTap", x: 200, y: 300 });
+      expect(adb.inputCalls).toEqual([
+        { method: "inputTap", serial: "emulator-5554", args: [200, 300] },
+        { method: "inputLongPress", serial: "emulator-5554", args: [200, 300, 700] },
+        { method: "inputDoubleTap", serial: "emulator-5554", args: [200, 300] },
+      ]);
+    } finally {
+      service.dispose();
+    }
+  });
+
+  it("resolves swipe directions to fixed vectors and clamps duration", async () => {
+    const adb = new FakeAdb();
+    adb.devicesList = [online("emulator-5554")];
+    const service = newService(adb);
+    try {
+      await service.attach("s1", { serial: "emulator-5554" });
+      const up = await service.swipe("s1", { direction: "up" });
+      expect(up).toMatchObject({ kind: "swipe", x1: 540, y1: 1728, x2: 540, y2: 672, durationMs: 320 });
+      const down = await service.swipe("s1", { direction: "down", durationMs: 1 });
+      expect(down).toMatchObject({ kind: "swipe", x1: 540, y1: 672, x2: 540, y2: 1728, durationMs: 20 });
+      const left = await service.swipe("s1", { direction: "left" });
+      expect(left).toMatchObject({ kind: "swipe", x1: 864, y1: 1200, x2: 216, y2: 1200 });
+      const right = await service.swipe("s1", { direction: "right", durationMs: 99_999 });
+      expect(right).toMatchObject({ kind: "swipe", x1: 216, y1: 1200, x2: 864, y2: 1200, durationMs: 10_000 });
+      expect(adb.inputCalls.map((call) => ({ ...call, args: call.args.slice(0, 5) }))).toEqual([
+        { method: "inputSwipe", serial: "emulator-5554", args: [540, 1728, 540, 672, 320] },
+        { method: "inputSwipe", serial: "emulator-5554", args: [540, 672, 540, 1728, 20] },
+        { method: "inputSwipe", serial: "emulator-5554", args: [864, 1200, 216, 1200, 320] },
+        { method: "inputSwipe", serial: "emulator-5554", args: [216, 1200, 864, 1200, 10000] },
+      ]);
+      await expect(
+        service.swipe("s1", { direction: "diagonal" as "up" }),
+      ).rejects.toMatchObject({ code: "INVALID_ARGUMENT" });
+    } finally {
+      service.dispose();
+    }
+  });
+
+  it("refuses to stop physical devices or resolve stop without a target", async () => {
+    const adb = new FakeAdb();
+    adb.devicesList = [online("R58M123456A")];
+    const service = newService(adb);
+    try {
+      await expect(
+        service.avdAction("s1", { action: "stop", serial: "R58M123456A" }),
+      ).rejects.toMatchObject({ code: "INVALID_ARGUMENT" });
+      await expect(service.avdAction("s1", { action: "stop" })).rejects.toMatchObject({
+        code: "INVALID_ARGUMENT",
+      });
+      expect(adb.emulatorKillCalls).toEqual([]);
+    } finally {
+      service.dispose();
+    }
+  });
 });

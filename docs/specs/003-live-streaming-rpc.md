@@ -88,8 +88,8 @@ not require network capture permissions. The GUI half is loaded from an
   live as `touch` `down`/`move`/`up` with normalized coordinates. Consecutive
   `move` commands are coalesced to the newest pointer position; a queued `move`
   before `up` is dropped because `up` carries the final point. Scroll events
-  are throttled to one swipe per 350 ms and map `dy` to up/down or `dx` to
-  left/right. Keydown maps Enter/Backspace/Escape/Tab/Delete/arrows to key
+  are throttled to one swipe per 350 ms; `dy > 0` maps to `up` (`dy < 0` to
+  `down`) and `dx > 0` maps to `left` (`dx < 0` to `right`). Keydown maps Enter/Backspace/Escape/Tab/Delete/arrows to key
   actions and printable ASCII text to text actions; modified keys are ignored.
   Input requires an active lease and no busy operation.
 - **R10 — Stream lifecycle.** The stream is created lazily from a config key
@@ -160,7 +160,7 @@ not require network capture permissions. The GUI half is loaded from an
 | R5 | `test/gui-runtime.test.ts` — panel render, empty/device/busy states, panel visibility states |
 | R6 | `test/gui-runtime.test.ts` — "routes RPC calls to the session workspace directory so the lease is found"; "selects the only stopped AVD, attaches, streams target and detaches" |
 | R7, R8 | `test/gui-runtime.test.ts` — remote notice, failed attach keeps selection, busy/error states |
-| R9 | `test/gui-runtime.test.ts` — pointer gestures map to live touch down/move/up actions, key/text mapping; `test/gui-stream.test.ts` — frame updates; scroll throttle verified manually/live (gap: no dedicated unit test) |
+| R9 | `test/gui-runtime.test.ts` — pointer gestures map to live touch down/move/up actions, key/text mapping, "throttles scroll swipes and maps scroll/axis directions"; `test/gui-stream.test.ts` — frame updates |
 | R10, R11 | `test/gui-contract.test.ts` — GUI options; `test/gui-stream.test.ts` — screencap/MJPEG backends and fallback; `test/gui-runtime.test.ts` — target creation/disposal |
 | R12 | `test/gui-stream.test.ts` — "pipes H.264 to ffmpeg, paints MJPEG frames, injects AUD on silence...", AUD boundary classification, frame coalescing; `test/stream-live.integration.test.ts` (`ANDROID_EMULATOR_LIVE_STREAM=1`, gated) |
 | R13 | `test/gui-stream.test.ts` — fallback on missing frames, explicit mjpeg error, surface creation error handling |

@@ -143,13 +143,13 @@ UI dumps while animations run.
 |---|---|
 | R1, R2 | `test/ui-tree.test.ts` — XML entities, bounds/zero-size parsing; `test/adb.test.ts` — exec-out quoting; live tests in `test/live.integration.test.ts` |
 | R3–R5 | `test/ui-tree.test.ts` — numbered snapshot/masking, formatted text, compact vs full, scrollable containers, empty snapshot |
-| R6–R9 | `test/ui-tree.test.ts` — selector matching/preference/ambiguity/refs; `test/service-fake.test.ts` — wait caching/ref tap, malformed action payloads; selector actions with a fresh dump are verified in live/manual flows (no dedicated service unit test yet) |
+| R6–R9 | `test/ui-tree.test.ts` — selector matching/preference/ambiguity/refs; `test/service-fake.test.ts` — wait caching/ref tap, malformed action payloads, "taps, long-presses and double-taps selectors using a fresh dump and prefers clickable nodes" |
 | R10 | `test/service-fake.test.ts` — "waits for nodes/foreground, caches the matched snapshot and times out" |
-| R11–R13 | `test/service-fake.test.ts` — action validation, long press/double tap/touch coordinates; swipe direction vectors and scroll throttle are verified manually/live (gap: no dedicated unit test) |
+| R11–R13 | `test/service-fake.test.ts` — action validation, long press/double tap/touch coordinates, "resolves swipe directions to fixed vectors and clamps duration" |
 | R14 | `test/adb.test.ts` — ASCII input encoding/rejection; `test/ui-tree.test.ts` — key name mapping; `test/service-fake.test.ts` — invalid key payloads |
 | R15 | `test/service.test.ts` — actions require attachment; `test/service-fake.test.ts` — malformed actions; live mutation test gated by `ANDROID_EMULATOR_LIVE_MUTATE=1` |
 | R16 | `test/workspace.test.ts` — relative/absolute acceptance and traversal/symlink/non-apk rejection |
-| R17 | `test/live.integration.test.ts` — logcat read (gated); crash extraction and filter behavior verified manually/live (gap: no dedicated unit test) |
+| R17 | `test/adb.test.ts` — "returns trailing logcat lines and applies case-insensitive filtering"; `test/tools.test.ts` — "extracts the latest fatal crash block from logcat output"; `test/live.integration.test.ts` — logcat read (gated) |
 | R18 | `test/service-fake.test.ts` — "validates malformed action payloads without touching the device"; `test/service.test.ts` |
 
 ## Open questions

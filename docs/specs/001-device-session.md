@@ -119,7 +119,7 @@ same serial or leak a device after a failed or cancelled boot.
 | R6 | `test/service-fake.test.ts` — "cancels an in-flight AVD boot on detach, kills the emulator and leaves no ghost lease"; `test/emulator.test.ts` — abort and lingering offline entry |
 | R7 | `test/service-fake.test.ts` — "does not run a queued operation on a device the session switched to" |
 | R8, R9 | `test/service-fake.test.ts` (attach/detach state), `test/ui-tree.test.ts` — display/rotation parsers; session release loop exercised by live tests |
-| R10 | `test/live.integration.test.ts` — "boots an AVD headless, attaches it, snapshots and stops it" (gated); option/AVD parsing in `test/emulator.test.ts` |
+| R10 | `test/service-fake.test.ts` — "refuses to stop physical devices or resolve stop without a target"; `test/live.integration.test.ts` — "boots an AVD headless, attaches it, snapshots and stops it" (gated); option/AVD parsing in `test/emulator.test.ts` |
 | R11 | `test/options-discovery.test.ts`; `test/service.test.ts` — missing tools |
 
 ## Open questions

@@ -63,6 +63,33 @@ describe("adb parsing and quoting", () => {
     }
   });
 
+  it("returns trailing logcat lines and applies case-insensitive filtering", async () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "opencode-android-emulator-logcat-"));
+    try {
+      const script = path.join(dir, "fake-adb.sh");
+      fs.writeFileSync(script, "#!/bin/sh\nprintf 'alpha\\nbeta\\nGamma\\n'\n", { mode: 0o755 });
+      fs.chmodSync(script, 0o755);
+      const client = new AdbClient(script, 5_000);
+      await expect(client.logcat("emulator-5554", 2, undefined)).resolves.toEqual({
+        lines: ["beta", "Gamma"],
+        total: 3,
+        serial: "emulator-5554",
+      });
+      await expect(client.logcat("emulator-5554", 100, "GAM")).resolves.toEqual({
+        lines: ["Gamma"],
+        total: 1,
+        serial: "emulator-5554",
+      });
+      await expect(client.logcat("emulator-5554", 0, undefined)).resolves.toEqual({
+        lines: ["Gamma"],
+        total: 3,
+        serial: "emulator-5554",
+      });
+    } finally {
+      fs.rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
   it("encodes spaces for input text and rejects non-ASCII", () => {
     expect(encodeInputText("hello world")).toBe("hello%sworld");
     expect(() => validateAsciiText("hello world")).not.toThrow();

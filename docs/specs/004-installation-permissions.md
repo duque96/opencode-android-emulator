@@ -164,11 +164,10 @@ OpenCode permission actions, while Desktop capabilities stay minimal.
 | R6, R7 | `test/install.test.mjs` — sdkPath/adbPath environment check, XDG config creation (dependency install path exercised manually/live; `--no-deps` in tests) |
 | R8 | `test/options-discovery.test.ts` — defaults, clamps, explicit values; `test/gui-contract.test.ts` — GUI option clamps |
 | R9 | `test/gui-contract.test.ts` — exports, manifest, skill presence, package layout; `test/runner.test.ts` — GUI folder path |
-| R10, R11 | `test/gui-contract.test.ts` — manifest capabilities; tool permission wiring checked manually/reviewer (no dedicated mocked `ctx.permission.assert` test); README permission table |
+| R10, R11 | `test/tools.test.ts` — "runs read-only tools without asserting permissions and emits panel events", "asserts the expected permission for every mutating tool", "asks for android_lifecycle on attach only when the AVD would boot", "passes clear:true to the service after asserting android_control"; `test/gui-contract.test.ts` — manifest capabilities |
 | R12 | `test/workspace.test.ts` — acceptance/rejection cases |
-| R13 | `test/ui-tree.test.ts` — password masking; `test/live.integration.test.ts` — AVD stop (gated); `FLAG_SECURE` and physical-device guards verified manually/live (gap: no dedicated unit test) |
+| R13 | `test/ui-tree.test.ts` — password masking; `test/service-fake.test.ts` — "refuses to stop physical devices or resolve stop without a target"; `test/live.integration.test.ts` — AVD stop (gated); `FLAG_SECURE` and physical-device capture behavior verified manually/live |
 
 ## Open questions
 
-- None for the baseline. A dedicated tool-layer permission test suite would
-  tighten R10 verification.
+- None for the baseline. `FLAG_SECURE` remains a manual/live verification check.
