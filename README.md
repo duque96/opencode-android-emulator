@@ -10,11 +10,15 @@ An [OpenCode](https://opencode.ai) plugin (server + Desktop GUI) that lets an ag
 - **One device per session**: an exclusive lease in the plugin server keeps the panel and the agent on the same device, with a per-device operation queue.
 
 <p align="center">
-  <img src="docs/screenshots/android-home.png" alt="Android home screen streamed in the panel" width="260">
+  <img src="docs/screenshots/panel-live.png" alt="Android panel in OpenCode Desktop streaming an attached emulator on the Settings screen" width="252">
   &nbsp;&nbsp;
-  <img src="docs/screenshots/android-settings.png" alt="Android Settings screen captured from the emulator" width="260">
+  <img src="docs/screenshots/panel-home.png" alt="Android panel streaming the emulator home screen with Back, Home and Recents controls" width="252">
+  &nbsp;&nbsp;
+  <img src="docs/screenshots/panel-empty.png" alt="Android panel with the device picker and Attach button when no device is attached" width="252">
 </p>
-<p align="center"><em>Stock Android emulator screens streamed live in the panel (resized to 540 px, the default stream width).</em></p>
+<p align="center">
+  <em>The Android panel inside OpenCode Desktop (cropped to the panel): attached live MJPEG stream (720×1616), live home screen, and the device picker when detached. Screenshots captured with <code>streamWidth: 720</code> (default 540).</em>
+</p>
 
 ## Requirements
 
@@ -305,7 +309,7 @@ flowchart LR
 - **`scripts/`** — the installer (`install.mjs`) and dependency-free JSONC/plugin-config helpers used by `npm run setup`.
 - **`docs/specs/`** — normative behavior specifications (baseline contracts and spec-first template).
 - **`docs/adr/`** — architecture decision records.
-- **`docs/screenshots/`** — screenshots used in this README.
+- **`docs/screenshots/`** — captures of the Android panel inside OpenCode Desktop used in this README.
 - **`test/`** — Vitest unit/contract tests plus gated live integration tests.
 
 ### Streaming notes

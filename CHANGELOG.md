@@ -12,6 +12,12 @@ All notable changes to this project are documented here. The format follows
   `opencode plugin add github:duque96/opencode-android-emulator` (no manual
   clone), alongside the local clone + `npm run setup` flow.
 
+### Changed
+
+- README screenshot gallery now shows the Android panel inside OpenCode Desktop
+  (live stream, home screen and detached device picker) instead of the removed
+  emulator-only screenshot files.
+
 ## [0.2.0] - 2026-12-27
 
 Initial public release.
