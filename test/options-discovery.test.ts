@@ -38,7 +38,7 @@ describe("resolveOptions", () => {
       streamPollMs: 500,
       streamMode: "auto",
       streamWidth: 540,
-      streamFps: 30,
+      streamFps: 60,
       streamJpegQuality: 5,
       captureTimeoutMs: 10_000,
       adbTimeoutMs: 15_000,
@@ -65,7 +65,7 @@ describe("resolveOptions", () => {
     expect(options.streamPollMs).toBe(150);
     expect(options.streamMode).toBe("auto");
     expect(options.streamWidth).toBe(540);
-    expect(options.streamFps).toBe(30);
+    expect(options.streamFps).toBe(60);
     expect(options.streamJpegQuality).toBe(5);
     expect(options.captureTimeoutMs).toBe(1_000);
     expect(options.adbTimeoutMs).toBe(15_000);
@@ -83,7 +83,7 @@ describe("resolveOptions", () => {
     expect(options.ffmpegPath).toBe("/opt/homebrew/bin/ffmpeg");
     expect(options.streamMode).toBe("mjpeg");
     expect(options.streamWidth).toBe(540);
-    expect(options.streamFps).toBe(30);
+    expect(options.streamFps).toBe(60);
     expect(options.streamJpegQuality).toBe(2);
     expect(resolveOptions({ streamMode: "weird" }).streamMode).toBe("auto");
     expect(resolveOptions({ streamMode: "screencap" }).streamMode).toBe("screencap");

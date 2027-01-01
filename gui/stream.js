@@ -347,8 +347,10 @@ function createScreencapStream(env) {
 // ---------------------------------------------------------------------------
 
 const AUD_BYTES = new Uint8Array([0, 0, 0, 1, 0x09, 0xf0]);
-const AUD_SILENCE_SECONDS = 0.12;
+const AUD_SILENCE_MS = 120;
 const MAX_JPEG_FRAME_BYTES = 8 * 1024 * 1024;
+const DISPLAY_SIZE_TIMEOUT_SECONDS = 3;
+const DEFAULT_MAX_STREAM_FPS = 60;
 
 /**
  * @param {unknown} value
@@ -467,34 +469,176 @@ function jpegSize(frame) {
 
 /**
  * Splits a concatenated MJPEG byte stream into complete JPEG frames.
+ * Scans each incoming chunk once and copies each frame only once, instead of
+ * re-concatenating and re-scanning the whole pending frame on every chunk.
  * @param {(frame: Uint8Array) => void} onFrame
  */
 function createMjpegParser(onFrame) {
-  /** @type {Uint8Array} */
-  let pending = new Uint8Array(0);
+  let inFrame = false;
+  let pendingFF = false;
+  let lastByte = -1;
+  /** @type {Uint8Array[]} */
+  let parts = [];
+  let length = 0;
+
+  function reset() {
+    inFrame = false;
+    pendingFF = false;
+    lastByte = -1;
+    parts = [];
+    length = 0;
+  }
+
+  function emit() {
+    const frame = new Uint8Array(length);
+    let offset = 0;
+    for (const part of parts) {
+      frame.set(part, offset);
+      offset += part.length;
+    }
+    reset();
+    onFrame(frame);
+  }
+
   return {
     /** @param {unknown} chunk */
     push(chunk) {
       if (!isBytes(chunk) || chunk.length === 0) return;
-      pending = concatBytes(pending, chunk);
-      while (true) {
-        const start = indexOfPair(pending, 0xff, 0xd8, 0);
-        if (start < 0) {
-          pending = pending.length > 1 ? pending.slice(pending.length - 1) : pending;
-          return;
+      let cursor = 0;
+      while (cursor < chunk.length) {
+        if (!inFrame) {
+          if (pendingFF && chunk[cursor] === 0xd8) {
+            pendingFF = false;
+            inFrame = true;
+            parts = [new Uint8Array([0xff, 0xd8])];
+            length = 2;
+            lastByte = 0xd8;
+            cursor += 1;
+            continue;
+          }
+          const start = indexOfPair(chunk, 0xff, 0xd8, cursor);
+          if (start < 0) {
+            pendingFF = chunk[chunk.length - 1] === 0xff;
+            return;
+          }
+          pendingFF = false;
+          inFrame = true;
+          parts = [];
+          length = 0;
+          lastByte = -1;
+          cursor = start;
+          continue;
         }
-        if (start > 0) pending = pending.slice(start);
-        const end = indexOfPair(pending, 0xff, 0xd9, 2);
+        if (lastByte === 0xff && chunk[cursor] === 0xd9) {
+          parts.push(chunk.subarray(cursor, cursor + 1));
+          length += 1;
+          cursor += 1;
+          if (length > MAX_JPEG_FRAME_BYTES) {
+            reset();
+          } else {
+            emit();
+          }
+          continue;
+        }
+        const end = indexOfPair(chunk, 0xff, 0xd9, cursor);
         if (end < 0) {
-          if (pending.length > MAX_JPEG_FRAME_BYTES) pending = new Uint8Array(0);
-          return;
+          const rest = chunk.subarray(cursor);
+          parts.push(rest);
+          length += rest.length;
+          lastByte = rest[rest.length - 1];
+          cursor = chunk.length;
+          if (length > MAX_JPEG_FRAME_BYTES) reset();
+          continue;
         }
-        const frame = pending.slice(0, end + 2);
-        pending = pending.slice(end + 2);
-        onFrame(frame);
+        const part = chunk.subarray(cursor, end + 2);
+        parts.push(part);
+        length += part.length;
+        lastByte = part[part.length - 1];
+        cursor = end + 2;
+        if (length > MAX_JPEG_FRAME_BYTES) {
+          reset();
+        } else {
+          emit();
+        }
       }
     },
   };
+}
+
+/**
+ * Reads the current oriented display size (`dumpsys window displays`, falling
+ * back to `wm size`) so screenrecord can capture at the stream resolution
+ * instead of encoding the full panel inside the guest.
+ * @param {any} Process
+ * @param {StreamTarget} target
+ * @returns {Promise<{ width: number, height: number } | null>}
+ */
+async function queryDisplaySize(Process, target) {
+  if (Process === null || typeof Process.RunAsync !== "function") return null;
+  const run = async (/** @type {string[]} */ shellArgs) => {
+    try {
+      const result = await Process.RunAsync({
+        program: target.adbPath,
+        args: ["-s", target.serial, "shell", ...shellArgs],
+        timeout: DISPLAY_SIZE_TIMEOUT_SECONDS,
+      });
+      if (result === null || result.ok !== true) return "";
+      return typeof result.stdout === "string"
+        ? result.stdout
+        : typeof result.stdoutText === "string"
+          ? result.stdoutText
+          : "";
+    } catch {
+      return "";
+    }
+  };
+  // `cur=` is the current orientation (rotates in landscape), unlike wm size.
+  const current = parseDisplaySize(await run(["dumpsys", "window", "displays"]));
+  if (current !== null) return current;
+  return parseDisplaySize(await run(["wm", "size"]));
+}
+
+/**
+ * @param {string} text
+ * @returns {{ width: number, height: number } | null}
+ */
+function parseDisplaySize(text) {
+  const current = /cur=(\d+)x(\d+)/.exec(text);
+  const override = /Override size:\s*(\d+)x(\d+)/.exec(text);
+  const physical = /Physical size:\s*(\d+)x(\d+)/.exec(text);
+  const match = current ?? override ?? physical;
+  if (match === null) return null;
+  const width = Number(match[1]);
+  const height = Number(match[2]);
+  if (!Number.isFinite(width) || !Number.isFinite(height) || width <= 0 || height <= 0) return null;
+  return { width, height };
+}
+
+/**
+ * Picks a capture size around outWidth, preserving the display aspect ratio
+ * and snapping to multiples of 16 (what Android AVC encoders accept best).
+ * Fewer guest pixels means less H.264 work on the emulator.
+ * @param {{ width: number, height: number }} display
+ * @param {number} outWidth
+ * @returns {{ width: number, height: number }}
+ */
+function captureSizeFor(display, outWidth) {
+  const snap16 = (/** @type {number} */ value) => Math.max(16, Math.round(value / 16) * 16);
+  const maxWidth = Math.max(16, Math.floor(display.width / 16) * 16);
+  const width = Math.min(maxWidth, snap16(Math.min(display.width, outWidth)));
+  const height = snap16((display.height * width) / display.width);
+  return { width, height };
+}
+
+/**
+ * Exact even output height for streamWidth from the display aspect ratio, so
+ * snapping the capture size to 16 px does not change the displayed aspect.
+ * @param {{ width: number, height: number }} display
+ * @param {number} outWidth
+ * @returns {number}
+ */
+function outputHeightFor(display, outWidth) {
+  return Math.max(2, Math.round((display.height * outWidth) / display.width / 2) * 2);
 }
 
 /**
@@ -513,7 +657,7 @@ function createMjpegParser(onFrame) {
 function createScreenrecordStream(env) {
   const { Process, Images, ffmpegPath, onChange, onFatal } = env;
   const outWidth = evenStreamWidth(env.streamWidth);
-  const outFps = clampInt(env.streamFps, 1, 30, 30);
+  const outFps = clampInt(env.streamFps, 1, DEFAULT_MAX_STREAM_FPS, DEFAULT_MAX_STREAM_FPS);
   const jpegQuality = clampInt(env.streamJpegQuality, 2, 20, 5);
   const minFrameIntervalMs = 1000 / outFps - 2;
   const captureTimeoutMs =
@@ -661,9 +805,11 @@ function createScreenrecordStream(env) {
   /**
    * @param {number} gen
    * @param {StreamTarget} target
+   * @param {{ width: number, height: number } | null} captureSize
+   * @param {number | null} outHeight
    * @returns {Promise<{ cancelled: boolean, error: string }>}
    */
-  function runPipeline(gen, target) {
+  function runPipeline(gen, target, captureSize, outHeight) {
     return new Promise((resolve) => {
       if (Process === null || Images === null || typeof Process.Spawn !== "function") {
         resolve({ cancelled: false, error: "The panel requires OpenCode Desktop with the Process and Images services" });
@@ -674,6 +820,7 @@ function createScreenrecordStream(env) {
       let adbSnippet = "";
       let ffSnippet = "";
       let audPending = false;
+      let lastChunkAt = 0;
       let expectStart = false;
       /** @type {Uint8Array} */
       let postAudHead = new Uint8Array(0);
@@ -699,6 +846,31 @@ function createScreenrecordStream(env) {
           }
           audTimer = null;
         }
+      };
+
+      // One watchdog per silence window instead of a new task.delay per H.264
+      // chunk. While chunks keep flowing it only re-checks when the window
+      // expires; once the screen is idle it injects one AUD and stays asleep.
+      const scheduleAudCheck = () => {
+        if (settled || audTimer !== null || !audPending) return;
+        const check = () => {
+          audTimer = null;
+          if (settled || !audPending || ffExited || ffHandle === null) return;
+          const elapsed = Date.now() - lastChunkAt;
+          if (elapsed < AUD_SILENCE_MS) {
+            audTimer = task.delay((AUD_SILENCE_MS - elapsed) / 1000, check);
+            return;
+          }
+          audPending = false;
+          expectStart = true;
+          postAudHead = new Uint8Array(0);
+          try {
+            ffHandle.WriteBytes(AUD_BYTES);
+          } catch {
+            // ffmpeg may have exited between checks.
+          }
+        };
+        audTimer = task.delay(AUD_SILENCE_MS / 1000, check);
       };
 
       const clearPumpTimer = () => {
@@ -807,7 +979,7 @@ function createScreenrecordStream(env) {
         // Do not use the fps filter here: it buffers the last picture waiting
         // for the next frame, so a screen that stops changing never paints.
         // Throttling and latest-frame coalescing happen in JS below.
-        `scale=${outWidth}:-2:flags=fast_bilinear`,
+        `scale=${outWidth}:${outHeight !== null ? outHeight : "-2"}:flags=fast_bilinear`,
         "-c:v",
         "mjpeg",
         "-threads",
@@ -828,6 +1000,9 @@ function createScreenrecordStream(env) {
         "--output-format=h264",
         "--bit-rate",
         "4000000",
+        ...(captureSize !== null
+          ? ["--size", `${captureSize.width}x${captureSize.height}`]
+          : []),
         "--time-limit",
         "0",
         "-",
@@ -919,14 +1094,6 @@ function createScreenrecordStream(env) {
           chunk = postAudHead;
           postAudHead = new Uint8Array(0);
         }
-        if (audTimer !== null) {
-          try {
-            task.cancel(audTimer);
-          } catch {
-            // Ignore.
-          }
-          audTimer = null;
-        }
         try {
           if (!ffHandle.WriteBytes(chunk)) {
             finish(false, "ffmpeg closed its input early");
@@ -937,18 +1104,8 @@ function createScreenrecordStream(env) {
           return;
         }
         audPending = true;
-        audTimer = task.delay(AUD_SILENCE_SECONDS, () => {
-          audTimer = null;
-          if (settled || !audPending || ffExited || ffHandle === null) return;
-          audPending = false;
-          expectStart = true;
-          postAudHead = new Uint8Array(0);
-          try {
-            ffHandle.WriteBytes(AUD_BYTES);
-          } catch {
-            // ffmpeg may have exited between checks.
-          }
-        });
+        lastChunkAt = Date.now();
+        scheduleAudCheck();
       });
       adbHandle.Exited.Connect((exit) => {
         if (settled) return;
@@ -987,7 +1144,11 @@ function createScreenrecordStream(env) {
       capturing = true;
       changed();
       const framesBefore = frames;
-      const result = await runPipeline(gen, target);
+      const display = await queryDisplaySize(Process, target);
+      if (disposed || gen !== generation || current !== target) return;
+      const captureSize = display !== null ? captureSizeFor(display, outWidth) : null;
+      const outHeight = display !== null ? outputHeightFor(display, outWidth) : null;
+      const result = await runPipeline(gen, target, captureSize, outHeight);
       if (disposed || gen !== generation || current !== target) return;
       capturing = false;
       if (result.cancelled) return;
@@ -1270,4 +1431,7 @@ module.exports = {
   pngSize,
   jpegSize,
   annexBStartVerdict,
+  createMjpegParser,
+  parseDisplaySize,
+  captureSizeFor,
 };

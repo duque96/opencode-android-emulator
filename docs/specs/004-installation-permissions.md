@@ -101,7 +101,7 @@ OpenCode permission actions, while Desktop capabilities stay minimal.
   defaults: `headless: true`, `gpu: "host"`, `bootTimeoutMs: 180000`,
   `noSnapshotLoad: true`, `noBootAnim: true`, `noAudio: <headless>`,
   `streamMode: "auto"`, `streamWidth: 540` (even, 240–1080),
-  `streamFps: 30` (1–30), `streamJpegQuality: 5` (2–20), `streamPollMs: 500`
+  `streamFps: 60` (1–60), `streamJpegQuality: 5` (2–20), `streamPollMs: 500`
   (150–10000), `captureTimeoutMs: 10000` (1000–600000),
   `adbTimeoutMs: 15000` (1000–600000). Path options (`sdkPath`, `adbPath`,
   `emulatorPath`, `avdmanagerPath`, `ffmpegPath`) and `defaultAvd` are

@@ -457,7 +457,7 @@ function main() {
     const chatty = [];
     if (tools.adb === null) chatty.push("install Android platform-tools or set options.sdkPath/adbPath");
     if (tools.emulator === null) chatty.push("install the Android Emulator package if you want the plugin to boot AVDs");
-    if (tools.ffmpeg === null) chatty.push("install ffmpeg for the smooth 30 fps stream");
+    if (tools.ffmpeg === null) chatty.push("install ffmpeg for the smooth 60 fps stream");
     if (chatty.length > 0) {
       process.stdout.write("\nTips:\n");
       for (const line of chatty) process.stdout.write(`  - ${line}\n`);

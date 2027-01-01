@@ -109,15 +109,24 @@ not require network capture permissions. The GUI half is loaded from an
   missing prerequisites return an `unavailable` backend with an explicit error
   and pipeline failures do not silently fall back.
 - **R12 — MJPEG pipeline.** Capture uses
-  `adb -s <serial> exec-out screenrecord --output-format=h264 --bit-rate 4000000 --time-limit 0 -`
+  `adb -s <serial> exec-out screenrecord --output-format=h264 --bit-rate 4000000 [--size WxH] --time-limit 0 -`
   piped to `ffmpeg` (`h264` input, low-delay/1 thread/32-byte probe, scale to
   `streamWidth` with fast bilinear, `mjpeg -threads 1 -q:v <quality>`,
-  `image2pipe` stdout). No `fps` filter is used; frames are parsed as JPEG,
-  coalesced to the newest pending frame while a decode is in flight, rate
-  limited in JS to `streamFps` (default 30, clamped 1–30), and written with
-  `Images.UpdateEncodedAsync`. On 120 ms of silence an Annex-B AUD
-  (`00 00 00 01 09 f0`) is injected to flush the last frame; if the bytes after
-  the AUD do not start at a NAL boundary (when checked) the pipeline restarts.
+  `image2pipe` stdout). Before starting the pipeline the GUI reads the display
+  size with `adb shell dumpsys window displays` (`cur=WxH`, current orientation;
+  fallback `wm size`, preferring `Override size`, 3 s timeout); when known it
+  passes `--size` with the stream width and matching display height snapped to
+  multiples of 16 (capped to the display width, landscape included), so the
+  guest H.264 encoder does not encode the full panel. If the queries fail it captures at the display
+  size. No
+  `fps` filter is used; frames are parsed incrementally as JPEG (each chunk
+  scanned once, each frame copied once), coalesced to the newest pending frame
+  while a decode is in flight, rate limited in JS to `streamFps` (default 60,
+  clamped 1–60), and written with `Images.UpdateEncodedAsync`. On 120 ms of
+  silence an Annex-B AUD (`00 00 00 01 09 f0`) is injected to flush the last
+  frame; a single watchdog timer is re-checked while chunks flow instead of
+  creating a task per chunk, and if the bytes after the AUD do not start at a
+  NAL boundary (when checked) the pipeline restarts.
 - **R13 — Retry and fallback.** A pipeline run that produces no new frames
   increments a failure counter; a produced frame resets it. At 2 consecutive
   failures `auto` switches to the `screencap` poller. In `mjpeg` the stream
@@ -133,7 +142,7 @@ not require network capture permissions. The GUI half is loaded from an
   `capturing`, `error` and `backend` (`screenrecord`, `screencap`,
   `unavailable`, or empty). GUI option defaults: `streamPollMs` 500
   (150–10000), `captureTimeoutMs` 10000 (1000–600000), `streamWidth` 540
-  (240–1080, rounded even), `streamFps` 30 (1–30), `streamJpegQuality` 5
+  (240–1080, rounded even), `streamFps` 60 (1–60), `streamJpegQuality` 5
   (2–20), `streamMode` `auto`.
 
 ## Acceptance scenarios

@@ -135,7 +135,7 @@ Read-only calls (`devices`, `snapshot`, `screenshot`, `wait`, `logcat` without `
 ## Known MVP limits
 
 - The panel only paints frames with a **local server** (captures through `adb` on your machine). On a remote server the tools work on that host, but the panel shows a notice.
-- Adaptive stream: with `ffmpeg` it uses `screenrecord` H.264 → MJPEG (540p, 30 fps cap, no ffmpeg `fps` filter because it buffers the latest frame; the cap is enforced in JS and an AUD is injected when the screen goes idle). Without `ffmpeg` it falls back to `screencap` (~2–4 fps). `streamMode` can force `mjpeg` or `screencap`.
+- Adaptive stream: with `ffmpeg` it uses `screenrecord` H.264 → MJPEG (540p, 60 fps cap, captures at stream width via screenrecord --size, no ffmpeg `fps` filter because it buffers the latest frame; the cap is enforced in JS and an AUD is injected when the screen goes idle). Without `ffmpeg` it falls back to `screencap` (~2–4 fps). `streamMode` can force `mjpeg` or `screencap`.
 - One device per session; one lease per device. If another agent/session holds it, `DEVICE_BUSY`.
 - `android_avd stop` only applies to emulators (`emulator-*`); it never powers off physical phones.
 - Closing or reloading the plugin does not kill a booted emulator; stop it with `android_avd { action: "stop" }`.

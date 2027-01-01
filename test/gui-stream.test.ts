@@ -364,7 +364,9 @@ describe("GUI stream controller (screenrecord -> ffmpeg MJPEG)", () => {
       expect(ff.writes[0].bytes).toEqual(h264Chunk);
 
       // Silence injects an access-unit delimiter so ffmpeg flushes the last picture.
-      await wait(18);
+      // The fake task fires delays early; the watchdog still waits the real
+      // 120 ms silence window before injecting the AUD.
+      await wait(150);
       const aud = ff.writes.find(
         (entry: any) =>
           entry.bytes.length === 6 &&
@@ -424,6 +426,63 @@ describe("GUI stream controller (screenrecord -> ffmpeg MJPEG)", () => {
     }
   });
 
+  it("keeps the AUD watchdog quiet while chunks flow and injects one after silence", async () => {
+    installFastTask();
+    const { createScreenrecordStream } = loadStreamModule();
+    const { Images } = makeImages();
+    /** @type {any[]} */
+    const handles: any[] = [];
+    const Process = {
+      Spawn(): any {
+        const handle = makeHandle();
+        handles.push(handle);
+        return handle;
+      },
+      async RunAsync(): Promise<any> {
+        return { ok: false };
+      },
+    };
+    const stream = createScreenrecordStream({
+      Process,
+      Images,
+      ffmpegPath: "/fake/ffmpeg",
+      streamWidth: 540,
+      streamFps: 60,
+      streamJpegQuality: 5,
+      onChange: () => {},
+    });
+    const isAud = (entry: any) =>
+      entry.bytes.length === 6 &&
+      entry.bytes[0] === 0 &&
+      entry.bytes[1] === 0 &&
+      entry.bytes[2] === 0 &&
+      entry.bytes[3] === 1 &&
+      entry.bytes[4] === 0x09 &&
+      entry.bytes[5] === 0xf0;
+    try {
+      stream.setTarget({ sessionID: "s1", serial: "emulator-5554", adbPath: "/fake/adb" });
+      await wait(15);
+      const ff = handles[0];
+      const adb = handles[1];
+      const chunk = new Uint8Array([0, 0, 0, 1, 0x67, 1, 2, 3]);
+      for (let index = 0; index < 7; index += 1) {
+        adb.emitStdout(chunk);
+        await wait(30);
+      }
+      expect(ff.writes.some(isAud)).toBe(false);
+      await wait(150);
+      const auds = ff.writes.filter(isAud);
+      expect(auds).toHaveLength(1);
+      // After the flush the next real chunk clears the expectStart gate and
+      // re-arms the watchdog.
+      adb.emitStdout(new Uint8Array([0, 0, 0, 1, 0x68, 9]));
+      await wait(150);
+      expect(ff.writes.filter(isAud)).toHaveLength(2);
+    } finally {
+      stream.dispose();
+    }
+  });
+
   it("falls back to screencap in auto mode when the pipeline cannot produce frames", async () => {
     installFastTask();
     const { createAndroidStream } = loadStreamModule();
@@ -464,6 +523,80 @@ describe("GUI stream controller (screenrecord -> ffmpeg MJPEG)", () => {
       expect(snap.height).toBe(2424);
       expect(surfaces.some((surface: any) => surface.width === 1080 && surface.height === 2424)).toBe(true);
       expect(updates.length).toBeGreaterThanOrEqual(1);
+    } finally {
+      stream.dispose();
+    }
+  });
+
+  it("parses MJPEG frames split at every byte boundary and across chunks", () => {
+    const { createMjpegParser, jpegSize } = loadStreamModule();
+    const first = jpeg(540, 1212);
+    const second = jpeg(720, 1616);
+    const stream = concatBytes(concatBytes(first, second), jpeg(480, 1080));
+    for (let split = 1; split < first.length; split += 1) {
+      const frames: Uint8Array[] = [];
+      const parser = createMjpegParser((frame: Uint8Array) => frames.push(frame));
+      // Split inside the first JPEG at every possible byte, plus an SOI/EOI
+      // boundary where FF and D9 land in different chunks.
+      parser.push(stream.subarray(0, split));
+      parser.push(stream.subarray(split, first.length + 1));
+      parser.push(stream.subarray(first.length + 1));
+      expect(frames.length).toBe(3);
+      expect(jpegSize(frames[0])).toEqual({ width: 540, height: 1212 });
+      expect(jpegSize(frames[1])).toEqual({ width: 720, height: 1616 });
+      expect(jpegSize(frames[2])).toEqual({ width: 480, height: 1080 });
+    }
+  });
+
+  it("captures screenrecord at the output width and scales from the display aspect ratio", async () => {
+    installFastTask();
+    const { createScreenrecordStream, parseDisplaySize, captureSizeFor } = loadStreamModule();
+    expect(parseDisplaySize("cur=1080x2424\n")).toEqual({ width: 1080, height: 2424 });
+    expect(parseDisplaySize("cur=2424x1080\n")).toEqual({ width: 2424, height: 1080 });
+    expect(parseDisplaySize("Physical size: 1080x2424\n")).toEqual({ width: 1080, height: 2424 });
+    expect(parseDisplaySize("Physical size: 1080x2424\nOverride size: 720x1616\n")).toEqual({
+      width: 720,
+      height: 1616,
+    });
+    expect(parseDisplaySize("nonsense")).toBeNull();
+    expect(captureSizeFor({ width: 1080, height: 2424 }, 540)).toEqual({ width: 544, height: 1216 });
+    expect(captureSizeFor({ width: 2424, height: 1080 }, 540)).toEqual({ width: 544, height: 240 });
+    expect(captureSizeFor({ width: 1080, height: 2424 }, 720)).toEqual({ width: 720, height: 1616 });
+    expect(captureSizeFor({ width: 1080, height: 2424 }, 1080)).toEqual({ width: 1072, height: 2400 });
+    expect(captureSizeFor({ width: 480, height: 800 }, 720)).toEqual({ width: 480, height: 800 });
+
+    const { Images } = makeImages();
+    /** @type {any[]} */
+    const spawns: any[] = [];
+    const Process = {
+      Spawn(spec: any) {
+        const handle = makeHandle();
+        spawns.push(spec);
+        return handle;
+      },
+      async RunAsync(spec: any): Promise<any> {
+        expect(spec.program).toBe("/fake/adb");
+        expect(spec.args).toEqual(["-s", "emulator-5554", "shell", "dumpsys", "window", "displays"]);
+        return { ok: true, stdout: "  init=1080x2424 cur=1080x2424\n" };
+      },
+    };
+    const stream = createScreenrecordStream({
+      Process,
+      Images,
+      ffmpegPath: "/fake/ffmpeg",
+      streamWidth: 540,
+      streamFps: 60,
+      streamJpegQuality: 5,
+      onChange: () => {},
+    });
+    try {
+      stream.setTarget({ sessionID: "s1", serial: "emulator-5554", adbPath: "/fake/adb" });
+      await wait(15);
+      const adbSpec = spawns.find((spec) => spec.program === "/fake/adb");
+      expect(adbSpec.args).toContain("--size");
+      expect(adbSpec.args[adbSpec.args.indexOf("--size") + 1]).toBe("544x1216");
+      const ffSpec = spawns.find((spec) => spec.program === "/fake/ffmpeg");
+      expect(ffSpec.args.join(" ")).toContain("scale=540:1212:flags=fast_bilinear");
     } finally {
       stream.dispose();
     }

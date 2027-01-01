@@ -14,6 +14,11 @@ All notable changes to this project are documented here. The format follows
 
 ### Changed
 
+- Stream performance: `streamFps` now defaults to 60 (clamped 1–60);
+  `screenrecord` captures at the stream width (`--size` from the current display
+  size, snapped to multiples of 16) so the emulator encodes far fewer pixels; the MJPEG parser scans each chunk once and
+  copies each frame once; the AUD silence watchdog uses a single timer instead
+  of a task per H.264 chunk.
 - README screenshot gallery now shows the Android panel inside OpenCode Desktop
   (live stream, home screen and detached device picker) instead of the removed
   emulator-only screenshot files.

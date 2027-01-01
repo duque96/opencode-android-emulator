@@ -114,7 +114,7 @@ With explicit options:
         "gpu": "host",
         "streamMode": "auto",
         "streamWidth": 540,
-        "streamFps": 30
+        "streamFps": 60
       }
     }
   ]
@@ -145,7 +145,7 @@ All plugin options are optional. Defaults are shown below:
         "noAudio": true,
         "streamMode": "auto",
         "streamWidth": 540,
-        "streamFps": 30,
+        "streamFps": 60,
         "streamJpegQuality": 5,
         "streamPollMs": 500,
         "captureTimeoutMs": 10000,
@@ -169,7 +169,7 @@ All plugin options are optional. Defaults are shown below:
 | `noAudio` | `headless` | Boot AVDs with `-no-audio` |
 | `streamMode` | `auto` | `auto` = MJPEG through `screenrecord` + `ffmpeg`, falling back to `screencap`; `mjpeg` = strict (error if unavailable); `screencap` = PNG polling only |
 | `streamWidth` | `540` | MJPEG output width in pixels (240–1080, rounded to even). Try `720` on Retina displays |
-| `streamFps` | `30` | Frame-rate cap for the MJPEG stream (1–30) |
+| `streamFps` | `60` | Frame-rate cap for the MJPEG stream (1–60) |
 | `streamJpegQuality` | `5` | ffmpeg MJPEG quality (`-q:v`; 2 = best, 20 = smallest) |
 | `streamPollMs` | `500` | Poll interval for `screencap` or fallback streaming (150–10000 ms) |
 | `captureTimeoutMs` | `10000` | Timeout per frame capture (1000–600000 ms) |
@@ -200,7 +200,7 @@ Recommended rules if you want OpenCode to ask before touching a device (especial
 ## Usage
 
 1. Open an OpenCode session and run `/android`, press `Mod+Alt+A`, or ask the agent to call `android_panel`.
-2. Pick a running device or a stopped AVD in the panel and press **Attach** / **Boot & attach**. The AVD boots headless; the panel shows the live screen. With `ffmpeg` it uses MJPEG (~540p/30 fps), otherwise it falls back to `screencap`. The status line under the screen shows the backend and current fps.
+2. Pick a running device or a stopped AVD in the panel and press **Attach** / **Boot & attach**. The AVD boots headless; the panel shows the live screen. With `ffmpeg` it uses MJPEG (540p, up to 60 fps), otherwise it falls back to `screencap`. The status line under the screen shows the backend and current fps.
 3. Click the screen to tap, drag to swipe, use the mouse wheel to scroll, or use the Back/Home/Recents dock. Pointer events are sent as live `DOWN`/`MOVE`/`UP` touch events, so dragging tracks your pointer instead of waiting for release.
 4. Work with the agent or directly in the panel; both share the same device lease.
 
@@ -314,7 +314,7 @@ flowchart LR
 
 ### Streaming notes
 
-- Default stream: 540 px wide, capped at 30 fps, MJPEG quality 5. On a host-GPU emulator this is smooth; `streamWidth: 720` gives a sharper image on Retina displays at a similar frame rate.
+- Default stream: 540 px wide, capped at 60 fps, MJPEG quality 5. `screenrecord` captures directly at the output width so the emulator does not have to encode the full panel; `streamWidth: 720` gives a sharper image on Retina displays at a lower frame rate.
 - The emulator `gpu` default is `host`, which is much faster than software rendering (`swiftshader_indirect`). If host GPU is unavailable, try `gpu: "auto"` or `"swiftshader_indirect"`.
 - When the screen is static, `screenrecord` produces no frames; the pipeline injects an Annex-B AUD after a silence window to flush the last frame, checking the AUD boundary to avoid corrupting a NAL.
 

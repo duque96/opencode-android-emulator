@@ -5,7 +5,7 @@
 const DEFAULT_POLL_MS = 500;
 const DEFAULT_CAPTURE_TIMEOUT_MS = 10_000;
 const DEFAULT_STREAM_WIDTH = 540;
-const DEFAULT_STREAM_FPS = 30;
+const DEFAULT_STREAM_FPS = 60;
 const DEFAULT_STREAM_JPEG_QUALITY = 5;
 
 /**
@@ -43,7 +43,7 @@ function resolveGuiOptions(raw) {
     : "auto";
   const widthValue = clampInt(rec.streamWidth, 240, 1080, DEFAULT_STREAM_WIDTH);
   const width = widthValue % 2 === 0 ? widthValue : widthValue - 1;
-  const fps = clampInt(rec.streamFps, 1, 30, DEFAULT_STREAM_FPS);
+  const fps = clampInt(rec.streamFps, 1, 60, DEFAULT_STREAM_FPS);
   const jpegQuality = clampInt(rec.streamJpegQuality, 2, 20, DEFAULT_STREAM_JPEG_QUALITY);
   return {
     streamPollMs: poll,

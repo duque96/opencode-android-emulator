@@ -102,8 +102,23 @@ function createNodeProcessService() {
       handles.push(handle);
       return handle;
     },
-    async RunAsync() {
-      return { ok: false, error: "screencap fallback not expected in mjpeg mode" };
+    async RunAsync(spec: { program: string; args?: string[]; timeout?: number }) {
+      try {
+        const result = await execFileAsync(spec.program, spec.args ?? [], {
+          timeout: (spec.timeout ?? 15) * 1000,
+        });
+        return { ok: true, code: 0, stdout: result.stdout, stderr: result.stderr, timedOut: false };
+      } catch (err) {
+        const failure = err as { code?: number; stdout?: string; stderr?: string; message?: string; killed?: boolean };
+        return {
+          ok: false,
+          code: typeof failure.code === "number" ? failure.code : undefined,
+          stdout: failure.stdout ?? "",
+          stderr: failure.stderr ?? "",
+          error: failure.message,
+          timedOut: failure.killed === true,
+        };
+      }
     },
   };
 }
@@ -208,7 +223,7 @@ describe.skipIf(!live)("live MJPEG stream (screenrecord + ffmpeg)", () => {
       ffmpegPath: ffmpegPath(),
       streamMode: "mjpeg",
       streamWidth: width,
-      streamFps: 30,
+      streamFps: 60,
       streamJpegQuality: 5,
       pollMs: 500,
       timeoutMs: 10_000,

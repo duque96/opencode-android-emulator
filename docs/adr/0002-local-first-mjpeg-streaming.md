@@ -21,11 +21,11 @@ frames per second; emulator capture is much faster when decoded and scaled with
   OpenCode server to be local to the Desktop app.
 - Default backend selection is `streamMode: "auto"`:
   1. when `ffmpeg` and `Process` are available, run
-     `adb exec-out screenrecord --output-format=h264 --bit-rate 4000000 ... -`
-     into `ffmpeg` producing MJPEG frames scaled to `streamWidth` (default 540,
-     even, 240–1080);
+     `adb exec-out screenrecord --output-format=h264 --bit-rate 4000000 --size WxH ... -`
+     (stream width and current orientation from `dumpsys window displays`, snapped to multiples of 16) into `ffmpeg` producing MJPEG
+     frames scaled to `streamWidth` (default 540, even, 240–1080);
   2. coalesce to the latest pending frame, cap acceptance in JS to
-     `streamFps` (default 30), and inject an Annex-B AUD after 120 ms of
+     `streamFps` (default 60), and inject an Annex-B AUD after 120 ms of
      silence to flush the last frame;
   3. after two consecutive runs without frames in `auto`, fall back to the
      `screencap` polling backend (default 500 ms).

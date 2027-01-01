@@ -122,7 +122,7 @@ describe("GUI helper modules", () => {
       captureTimeoutMs: 10_000,
       streamMode: "auto",
       streamWidth: 540,
-      streamFps: 30,
+      streamFps: 60,
       streamJpegQuality: 5,
     };
     expect(resolveGuiOptions(undefined)).toEqual(expected);
@@ -143,7 +143,7 @@ describe("GUI helper modules", () => {
       ...expected,
       streamMode: "mjpeg",
       streamWidth: 540,
-      streamFps: 30,
+      streamFps: 60,
       streamJpegQuality: 2,
     });
   });

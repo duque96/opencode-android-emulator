@@ -13,7 +13,7 @@ export interface PluginOptions {
   streamMode?: "auto" | "mjpeg" | "screencap";
   /** Output width in pixels for the MJPEG stream. Default 540 (240..1080, even). */
   streamWidth?: number;
-  /** Output frame rate cap for the MJPEG stream. Default 30 (1..30). */
+  /** Output frame rate cap for the MJPEG stream. Default 60 (1..60). */
   streamFps?: number;
   /** ffmpeg MJPEG quality (2 best .. 20 smallest). Default 5. */
   streamJpegQuality?: number;
@@ -114,7 +114,7 @@ export function resolveOptions(input: unknown): ResolvedOptions {
   const bootTimeoutMs = optNumber(raw, "bootTimeoutMs", MIN_TIMEOUT_MS, MAX_TIMEOUT_MS) ?? DEFAULT_BOOT_TIMEOUT_MS;
   const streamPollMs = optNumber(raw, "streamPollMs", MIN_POLL_MS, MAX_POLL_MS) ?? DEFAULT_STREAM_POLL_MS;
   const streamWidth = resolveEvenWidth(optNumber(raw, "streamWidth", 240, 1080));
-  const streamFps = optNumber(raw, "streamFps", 1, 30) ?? 30;
+  const streamFps = optNumber(raw, "streamFps", 1, 60) ?? 60;
   const streamJpegQuality = optNumber(raw, "streamJpegQuality", 2, 20) ?? 5;
   const captureTimeoutMs =
     optNumber(raw, "captureTimeoutMs", MIN_TIMEOUT_MS, MAX_TIMEOUT_MS) ?? DEFAULT_CAPTURE_TIMEOUT_MS;
